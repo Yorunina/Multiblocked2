@@ -1,44 +1,37 @@
 package com.lowdragmc.mbd2.integration.kubejs.events;
 
-import com.lowdragmc.mbd2.api.registry.MBDRegistries;
 import com.lowdragmc.mbd2.common.machine.definition.MBDMachineDefinition;
-import dev.latvian.mods.kubejs.event.EventResult;
-import dev.latvian.mods.kubejs.event.KubeEvent;
+import com.lowdragmc.mbd2.integration.create.machine.CreateKineticMachineDefinition;
+import dev.latvian.mods.kubejs.event.StartupEventJS;
 import net.minecraft.resources.ResourceLocation;
 
-import javax.annotation.Nullable;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.function.Supplier;
 
-public class MBDMachineRegistryEventJS implements KubeEvent {
-    public final static Map<String, Supplier<? extends MBDMachineDefinition.Builder>> BUILDERS = new HashMap<>();
-    private final Map<ResourceLocation, MBDMachineDefinition.Builder> machineBuilders = new HashMap<>();
+public class MBDMachineRegistryEventJS extends StartupEventJS {
+    private final Map<ResourceLocation, MBDMachineDefinition.Builder> machineBuilders = new LinkedHashMap<>();
 
-    public MBDMachineDefinition.Builder create(String machineType, ResourceLocation machineID) {
-        var builderCreator = BUILDERS.get(machineType);
-        if (builderCreator == null) {
-            throw new IllegalArgumentException("Unknown machine type: " + machineType);
-        }
-        var builder = builderCreator.get();
-        builder.id(machineID);
-        machineBuilders.put(machineID, builder);
+    public MBDMachineDefinition.Builder create(String machineType, String machineID) {
+        if (!machineID.matches("mbd2:[a-z0-9_][a-z0-9_-]*")) throw new IllegalArgumentException("Invalid machine id: " + machineID);
+        var id = ResourceLocation.parse(machineID);
+        MBDMachineDefinition.Builder builder = switch (machineType) {
+            case "single" -> MBDMachineDefinition.builder();
+            case "source" -> MBDMachineDefinition.builder().source(true);
+            case "kinetic" -> new CreateKineticMachineDefinition.Builder();
+            default -> throw new IllegalArgumentException("Unknown machine type: " + machineType);
+        };
+        builder.id(id);
+        if (machineBuilders.putIfAbsent(id, builder) != null) throw new IllegalArgumentException("Duplicate machine: " + id);
         return builder;
     }
 
-    public void removeMachine(ResourceLocation id) {
-        machineBuilders.remove(id);
-        MBDRegistries.MACHINE_DEFINITIONS.remove(id);
+    public List<MBDMachineDefinition> buildDefinitions() {
+        return machineBuilders.entrySet().stream().map(entry -> {
+            var id = entry.getKey();
+            return entry.getValue().id(id)
+                    .recipeLogicSettings(new MBDMachineDefinition.ConfigRecipeLogicSettings(true, id, true)).build();
+        }).toList();
     }
 
-    @Nullable
-    public MBDMachineDefinition getMachine(ResourceLocation id) {
-        return MBDRegistries.MACHINE_DEFINITIONS.get(id);
-    }
-
-
-    @Override
-    public void afterPosted(EventResult result) {
-        machineBuilders.forEach((id, builder) -> MBDRegistries.MACHINE_DEFINITIONS.register(id, builder.build()));
-    }
 }

@@ -1,20 +1,24 @@
 package com.lowdragmc.mbd2;
 
 import com.lowdragmc.lowdraglib2.LDLib2;
-import com.lowdragmc.mbd2.client.ClientProxy;
-import com.lowdragmc.mbd2.common.CommonProxy;
 import com.lowdragmc.lowdraglib2.Platform;
+import com.lowdragmc.mbd2.common.machine.definition.MBDMachineDefinition;
+import com.lowdragmc.mbd2.config.ConfigHolder;
+import com.lowdragmc.mbd2.integration.kubejs.MBDKubeJSPlugin;
 import lombok.Getter;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.loading.FMLEnvironment;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.registries.NewRegistryEvent;
+import net.minecraftforge.registries.RegisterEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Random;
 
 @Mod(MBD2.MOD_ID)
@@ -26,14 +30,33 @@ public class MBD2 {
     @Getter(lazy = true)
     private static final File location = createDir();
 
-    public MBD2(IEventBus eventBus, ModContainer modContainer) {
+    public MBD2(FMLJavaModLoadingContext context) {
         MBD2.init();
-        if (FMLEnvironment.dist == Dist.CLIENT) {
-            new CommonProxy(eventBus, modContainer);
-            new ClientProxy(eventBus);
-        } else {
-            new CommonProxy(eventBus, modContainer);
+        context.registerConfig(ModConfig.Type.COMMON, ConfigHolder.SPEC);
+        var machines = new ArrayList<MBDMachineDefinition>();
+        // The normal artifact has no project resource and registers no sample content.
+        try (var input = MBD2.class.getResourceAsStream("/mbd2/single_machine.snbt")) {
+            if (input != null) {
+                var project = TagParser.parseTag(new String(input.readAllBytes(), StandardCharsets.UTF_8));
+                var definition = MBDMachineDefinition.createDefault().loadProductiveTag(Platform.getFrozenRegistry(), project);
+                machines.add(definition);
+                LOGGER.info("Loaded single machine definition {}", definition.id());
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("Invalid mbd2/single_machine.snbt", e);
         }
+        var bus = context.getModEventBus();
+        bus.addListener((NewRegistryEvent event) -> {
+            if (!isKubeJSLoaded()) return;
+            for (var machine : MBDKubeJSPlugin.collectMachines()) {
+                if (machines.stream().anyMatch(existing -> existing.id().equals(machine.id()))) {
+                    throw new IllegalArgumentException("Duplicate probe and script machine: " + machine.id());
+                }
+                machines.add(machine);
+                LOGGER.info("Loaded KubeJS single machine {}", machine.id());
+            }
+        });
+        bus.addListener((RegisterEvent event) -> machines.forEach(machine -> machine.onRegistry(event)));
     }
 
     private static File createDir() {

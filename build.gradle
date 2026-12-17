@@ -1,150 +1,84 @@
 plugins {
     id 'java-library'
-    id 'eclipse'
-    id 'idea'
-    id 'maven-publish'
-    id 'net.neoforged.gradle.userdev' version '7.0.181'
+    id 'net.minecraftforge.gradle' version '6.0.54'
     id 'org.jetbrains.kotlin.jvm' version '2.1.20'
     id 'org.jetbrains.kotlin.plugin.lombok' version '2.1.20'
-    id 'io.freefair.lombok' version "9.2.0"
 }
 
-version = mod_version
+def machineProbe = providers.gradleProperty('machineProbe').map { it.toBoolean() }.orElse(false).get()
+version = machineProbe ? "${mod_version}-probe" : mod_version
 group = maven_group
+base.archivesName = "${project.name}-forge-${minecraft_version}"
 
-configurations {
-    localImplementation
-    runtimeClasspath.extendsFrom localImplementation
-    compileOnly.extendsFrom localImplementation
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+kotlin.jvmToolchain(17)
 
-    localRuntimeOnly
-    runtimeClasspath.extendsFrom localRuntimeOnly
+minecraft {
+    mappings channel: 'official', version: minecraft_version
 }
 
-base {
-    archivesName = "${project.name}-${minecraft_version}"
+apply from: 'repositories.gradle'
+apply from: 'dependencies.gradle'
+
+// Temporary allow-list for the Forge baseline. -PfullPort compiles the entire upstream tree.
+sourceSets.main {
+    kotlin.srcDir 'src/main/java'
+    if (!providers.gradleProperty('fullPort').isPresent()) {
+        // Same FQNs as upstream: select the Forge slices without deleting the unported sources.
+        def forgeRoot = file('src/forge/java')
+        java.srcDir forgeRoot
+        java.include { entry -> entry.file.toPath().startsWith(forgeRoot.toPath()) }
+        java.include 'com/lowdragmc/mbd2/MBD2.java',
+                'com/lowdragmc/mbd2/config/ConfigHolder.java',
+                'com/lowdragmc/mbd2/integration/kubejs/MBDKubeJSPlugin.java',
+                'com/lowdragmc/mbd2/integration/kubejs/events/MBDMachineRegistryEventJS.java',
+                'com/lowdragmc/mbd2/integration/kubejs/events/MBDStartupEvents.java',
+                'com/lowdragmc/mbd2/client/MachineSound.java',
+                'com/lowdragmc/mbd2/common/machine/definition/config/StateMachine.java',
+                'com/lowdragmc/mbd2/common/machine/definition/config/MachineState.java',
+                'com/lowdragmc/mbd2/common/machine/definition/config/toggle/ToggleObject.java',
+                'com/lowdragmc/mbd2/common/machine/definition/config/toggle/ToggleRenderer.java',
+                'com/lowdragmc/mbd2/common/machine/definition/config/toggle/ToggleLightValue.java',
+                'com/lowdragmc/mbd2/common/machine/definition/config/toggle/ToggleShape.java',
+                'com/lowdragmc/mbd2/common/machine/definition/config/toggle/ToggleAABB.java',
+                'com/lowdragmc/mbd2/common/machine/definition/config/toggle/ToggleMachineSound.java',
+                'com/lowdragmc/mbd2/common/trait/ConnectedIO.java',
+                'com/lowdragmc/mbd2/api/block/RotationState.java',
+                'com/lowdragmc/mbd2/api/pattern/util/RotationHelper.java',
+                'com/lowdragmc/mbd2/api/capability/recipe/IO.java',
+                'com/lowdragmc/mbd2/api/recipe/content/ContentModifier.java'
+        kotlin.exclude 'com/lowdragmc/mbd2/common/gui/editor/**', 'com/lowdragmc/mbd2/integration/create/**'
+    }
+    resources.include 'META-INF/mods.toml', 'pack.mcmeta', 'icon.png', 'kubejs.plugins.txt'
 }
 
-// Mojang ships Java 21 to end users in 1.20.5+, so your mod should target Java 21.
-java {
-    toolchain.languageVersion = JavaLanguageVersion.of(21)
-    withSourcesJar()
+tasks.named('processResources', ProcessResources) {
+    from('src/forge/resources')
+    if (machineProbe) from('src/probe/resources')
+    def props = [minecraft_version: minecraft_version, forge_version: forge_version,
+                 loader_version: loader_version, ldlib2_version: ldlib2_version, kubejs_version: kubejs_version,
+                 mod_id: mod_id, mod_name: mod_name, mod_license: mod_license,
+                 mod_version: project.version, mod_authors: mod_authors,
+                 mod_description: mod_description, mod_url: mod_url]
+    inputs.properties props
+    filesMatching('META-INF/mods.toml') { expand props }
 }
 
-kotlin {
-    jvmToolchain(21)
-    compilerOptions {
-        freeCompilerArgs.add("-Xcontext-parameters")
-        freeCompilerArgs.add("-Xwhen-guards")
-    }
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
 }
 
-minecraft.accessTransformers.file rootProject.file('src/main/resources/META-INF/accesstransformer.cfg')
-
-// Default run configurations.
-// These can be tweaked, removed, or duplicated as needed.
-runs {
-    // applies to all the run configs below
-    configureEach {
-        // Recommended logging data for a userdev environment
-        // The markers can be added/remove as needed separated by commas.
-        // "SCAN": For mods scan.
-        // "REGISTRIES": For firing of registry events.
-        // "REGISTRYDUMP": For getting the contents of all registries.
-        systemProperty 'forge.logging.markers', 'REGISTRIES'
-
-        // Recommended logging level for the console
-        // You can set various levels here.
-        // Please read: https://stackoverflow.com/questions/2031163/when-to-use-the-different-log-levels
-        systemProperty 'forge.logging.console.level', 'debug'
-
-        modSource project.sourceSets.main
-    }
-
-    client {
-        // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
-        systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
-    }
-
-    server {
-        systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
-        programArgument '--nogui'
-    }
-
-    // This run config launches GameTestServer and runs all registered gametests, then exits.
-    // By default, the server will crash when no gametests are provided.
-    // The gametest system is also enabled by default for other run configs under the /test command.
-    gameTestServer {
-        systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
-    }
-
-    data {
-        // example of overriding the workingDirectory set in configureEach above, uncomment if you want to use it
-        // workingDirectory project.file('run-data')
-
-        // Specify the modid for data generation, where to output the resulting resource, and where to look for existing resources.
-        programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
-    }
+tasks.withType(Jar).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
 }
 
-apply from: "$rootDir/repositories.gradle"
-apply from: "$rootDir/dependencies.gradle"
-
-// Include resources generated by data generators.
-sourceSets.main.resources {
-    srcDir 'src/generated/resources'
-    exclude '.cache/'
+tasks.register('checkForgeBaseline', JavaExec) {
+    group = 'verification'
+    systemProperty 'expectProbe', machineProbe
+    classpath = sourceSets.test.runtimeClasspath
+    workingDir = layout.buildDirectory.get().asFile
+    mainClass = 'com.lowdragmc.mbd2.ForgeBaselineKt'
 }
-sourceSets.main.kotlin { srcDir("src/main/java") }
-
-// Run once to (re)generate the empty test structure NBT files:
-//   gradlew generateEmptyStructures
-tasks.register('generateEmptyStructures', JavaExec) {
-    group = 'mbd2-test'
-    description = 'Generates the empty gametest structure NBT files under src/main/resources/data/mbd2/structures'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'com.lowdragmc.mbd2.test.framework.EmptyStructureGenerator'
-    workingDir = projectDir
-}
-
-tasks.withType(ProcessResources).configureEach {
-    // set up properties for filling into metadata
-    var replaceProperties = [
-            "minecraft_version": minecraft_version,
-            "minecraft_version_range": minecraft_version_range,
-            "neoforge_version_range": neoforge_version_range, // only specify major version of forge
-            "loader_version": loader_version,
-            "mod_id": mod_id,
-            "mod_name": mod_name,
-            "mod_license": mod_license,
-            "mod_version": mod_version,
-            "mod_authors": mod_authors,
-            "mod_description": mod_description,
-            "mod_url": mod_url,
-            "ldlib2_version_range": ldlib2_version_range,
-    ]
-    inputs.properties replaceProperties
-
-    filesMatching(['META-INF/neoforge.mods.toml']) {
-        expand replaceProperties + [project: project]
-    }
-}
-
-// Example configuration to allow publishing using the maven-publish plugin
-publishing {
-    publications {
-        register('mavenJava', MavenPublication) {
-            artifactId = archivesBaseName
-            from components.java
-        }
-    }
-    repositories {
-        maven {
-            url "https://maven.firstdark.dev/snapshots"
-            credentials {
-                username System.getenv("MAVEN_USER")
-                password System.getenv("MAVEN_PASS")
-            }
-        }
-    }
-}
+tasks.named('check') { dependsOn 'checkForgeBaseline' }
+tasks.named('jar') { finalizedBy 'reobfJar' }

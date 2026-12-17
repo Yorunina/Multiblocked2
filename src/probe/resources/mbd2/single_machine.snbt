@@ -1,0 +1,6 @@
+{data:{definition:{
+    id:"mbd2:p2_press",
+    blockProperties:{destroyTime:1.5f,explosionResistance:6.0f},
+    itemProperties:{maxStackSize:64},
+    recipeLogicSettings:{enable:1b,recipeType:"mbd2:p2_press",consumeInputsAfterWorking:1b}
+}}}

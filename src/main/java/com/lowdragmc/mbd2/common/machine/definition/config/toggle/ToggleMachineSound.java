@@ -16,6 +16,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.lowdragmc.lowdraglib2.gui.ui.utils.UIElementProvider;
 import com.lowdragmc.lowdraglib2.utils.search.IResultHandler;
 import com.lowdragmc.mbd2.client.MachineSound;
+import dev.vfyjxf.taffy.style.FlexDirection;
 import lombok.Getter;
 import lombok.Setter;
 import net.minecraft.client.Minecraft;
@@ -26,11 +27,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import org.appliedenergistics.yoga.YogaFlexDirection;
-import org.appliedenergistics.yoga.YogaGutter;
-import org.appliedenergistics.yoga.YogaOverflow;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -43,7 +41,7 @@ public class ToggleMachineSound implements IToggleConfigurable {
     protected boolean enable;
     @Configurable(name = "config.machine_sound.sound")
     @ConfigSearch(searchConfiguratorMethod = "searchSound")
-    private ResourceLocation sound = SoundEvents.FURNACE_FIRE_CRACKLE.getLocation();
+    private ResourceLocation sound = ResourceLocation.withDefaultNamespace("block.furnace.fire_crackle");
     @Configurable(name = "config.machine_sound.source", tips = "config.machine_sound.source.tooltip")
     private SoundSource soundSource = SoundSource.BLOCKS;
     @Configurable(name = "config.machine_sound.loop", tips = "config.machine_sound.loop.tooltip")
@@ -110,13 +108,13 @@ public class ToggleMachineSound implements IToggleConfigurable {
             public UIElementProvider<ResourceLocation> candidateUIProvider() {
                 return sound -> {
                     var container = new UIElement().layout(layout -> {
-                        layout.setFlexDirection(YogaFlexDirection.ROW);
-                        layout.setGap(YogaGutter.ALL, 2);
-                        layout.setHeight(10);
+                        layout.flexDirection(FlexDirection.ROW);
+                        layout.gapAll(2);
+                        layout.height(10);
                     }).addChildren();
                     var playButton = new Button().noText().addPreIcon(Icons.PLAY).layout(layout -> {
                         layout.setAspectRatio(1);
-                        layout.setHeightPercent(100);
+                        layout.heightPercent(100);
                     });
                     playButton.addEventListener(UIEvents.MOUSE_DOWN, e -> {
                         var soundEvent = BuiltInRegistries.SOUND_EVENT.get(sound);
@@ -128,9 +126,9 @@ public class ToggleMachineSound implements IToggleConfigurable {
                     var label = new TextElement()
                             .textStyle(style -> style.textWrap(TextWrap.HOVER_ROLL).textAlignVertical(Vertical.CENTER))
                             .setText(sound.toString()).layout(layout -> {
-                                layout.setHeightPercent(100);
-                                layout.setFlex(1);
-                            }).setOverflow(YogaOverflow.HIDDEN);
+                                layout.heightPercent(100);
+                                layout.flex(1);
+                            }).setOverflowVisible(false);
                     return container.addChildren(label, playButton);
                 };
             }

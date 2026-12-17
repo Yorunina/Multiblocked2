@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "facing=north,lit=false": {
+      "model": "mbd2:block/p3_generator",
+      "y": 0
+    },
+    "facing=north,lit=true": {
+      "model": "mbd2:block/p3_generator_on",
+      "y": 0
+    },
+    "facing=east,lit=false": {
+      "model": "mbd2:block/p3_generator",
+      "y": 90
+    },
+    "facing=east,lit=true": {
+      "model": "mbd2:block/p3_generator_on",
+      "y": 90
+    },
+    "facing=south,lit=false": {
+      "model": "mbd2:block/p3_generator",
+      "y": 180
+    },
+    "facing=south,lit=true": {
+      "model": "mbd2:block/p3_generator_on",
+      "y": 180
+    },
+    "facing=west,lit=false": {
+      "model": "mbd2:block/p3_generator",
+      "y": 270
+    },
+    "facing=west,lit=true": {
+      "model": "mbd2:block/p3_generator_on",
+      "y": 270
+    }
+  }
+}

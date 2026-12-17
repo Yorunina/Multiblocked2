@@ -1,0 +1,12 @@
+{
+  "type": "mbd2:p2_press",
+  "inputs": {
+    "item": "minecraft:cobblestone",
+    "count": 2
+  },
+  "outputs": {
+    "item": "minecraft:gravel",
+    "count": 1
+  },
+  "duration": 200
+}

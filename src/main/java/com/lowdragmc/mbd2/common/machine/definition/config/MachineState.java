@@ -11,9 +11,7 @@ import com.lowdragmc.lowdraglib2.integration.kjs.KJSBindings;
 import com.lowdragmc.lowdraglib2.syncdata.IPersistedSerializable;
 import com.lowdragmc.lowdraglib2.utils.ShapeUtils;
 import com.lowdragmc.mbd2.client.MachineSound;
-import com.lowdragmc.mbd2.MBD2;
 import com.lowdragmc.mbd2.common.machine.definition.config.toggle.*;
-import com.lowdragmc.mbd2.integration.geckolib.GeckolibRenderer;
 import lombok.*;
 import lombok.experimental.Accessors;
 import net.minecraft.MethodsReturnNonnullByDefault;
@@ -26,9 +24,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import org.apache.commons.lang3.function.Consumers;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
@@ -123,6 +120,8 @@ public class MachineState implements ITreeNode<MachineState, Void>, IConfigurabl
     public void deserializeNBT(HolderLookup.Provider provider, CompoundTag tag) {
         IPersistedSerializable.super.deserializeNBT(provider, tag);
         var childrenList = tag.getList("children", 10);
+        // Detach old nodes so retained references cannot register children in the new tree.
+        children.forEach(MachineState::detach);
         children.clear();
         for (int i = 0; i < childrenList.size(); i++) {
             var childTag = childrenList.getCompound(i);
@@ -170,10 +169,14 @@ public class MachineState implements ITreeNode<MachineState, Void>, IConfigurabl
             if (this.stateMachine != null) {
                 this.stateMachine.initStateMachine();
             }
-            state.onRemoved();
-            state.setDimension(0);
-            state.parent = null;
+            state.detach();
         }
+    }
+
+    private void detach() {
+        onRemoved();
+        setDimension(0);
+        parent = null;
     }
 
     private void onRemoved() {
@@ -338,7 +341,7 @@ public class MachineState implements ITreeNode<MachineState, Void>, IConfigurabl
         }
 
         public Builder<T> child(String name) {
-            return child(name, Consumers.nop());
+            return child(name, builder -> {});
         }
 
         public Builder<T> renderer(@Nullable Supplier<IRenderer> renderer) {
@@ -353,13 +356,6 @@ public class MachineState implements ITreeNode<MachineState, Void>, IConfigurabl
 
         public Builder<T> modelRenderer(ResourceLocation modelPath) {
             return renderer(() -> new IModelRenderer(modelPath));
-        }
-
-        public Builder<T> geckolibRenderer(ResourceLocation modelPath, ResourceLocation texturePath, ResourceLocation animationPath) {
-            if (MBD2.isGeckolibLoaded()) {
-                return renderer(() -> new GeckolibRenderer(modelPath, texturePath, animationPath));
-            }
-            return this;
         }
 
         public T build() {
