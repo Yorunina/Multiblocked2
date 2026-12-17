@@ -63,8 +63,12 @@ public class MBDMachineDefinition {
     private final int tankCapacity;
     private final boolean signal;
     private final boolean jei;
+    public record JeiGuide(List<ResourceLocation> primary, List<ResourceLocation> detail, List<ResourceLocation> inputExamples,
+                           List<ResourceLocation> resultExamples) {}
+    private final Map<ResourceLocation, JeiGuide> jeiGuides;
     private final Map<ResourceLocation, RecipeItem> jeiTools;
     private final boolean noMenu;
+    private final boolean noOcclusion;
     private final MachinePanel panel;
     private ResourceLocation id;
     protected final StateMachine<?> stateMachine;
@@ -82,7 +86,9 @@ public class MBDMachineDefinition {
         signal = builder.signal;
         jei = builder.jei;
         jeiTools = Map.copyOf(builder.jeiTools);
+        jeiGuides = Map.copyOf(builder.jeiGuides);
         noMenu = builder.noMenu;
+        noOcclusion = builder.noOcclusion;
         panel = builder.panel;
         if (panel != null) panel.validate(inputs, outputs);
         this.id = builder.id;
@@ -158,7 +164,9 @@ public class MBDMachineDefinition {
     }
 
     protected BlockBehaviour.Properties properties() {
-        return BlockBehaviour.Properties.of()
+        var properties = BlockBehaviour.Properties.of();
+        if (noOcclusion) properties.noOcclusion();
+        return properties
                 .strength(blockProperties.destroyTime(), blockProperties.explosionResistance())
                 .lightLevel(state -> state.getValue(MBDMachineBlock.LIT) ? 12 : 0);
     }
@@ -195,13 +203,31 @@ public class MBDMachineDefinition {
         private boolean signal;
         private boolean jei;
         private final Map<ResourceLocation, RecipeItem> jeiTools = new HashMap<>();
+        private final Map<ResourceLocation, JeiGuide> jeiGuides = new HashMap<>();
         private boolean noMenu;
+        private boolean noOcclusion;
         private MachinePanel panel;
 
+        public Builder jeiGuide(String recipe, String primary, String detail, String inputExamples, String resultExamples) {
+            var first = examples(primary);
+            var second = examples(detail);
+            if (first.size() > 6 || second.size() > 6) throw new IllegalArgumentException("Too many icons: " + recipe);
+            jeiGuides.put(ResourceLocation.parse(recipe), new JeiGuide(first, second, examples(inputExamples), examples(resultExamples)));
+            return this;
+        }
+
+        private static List<ResourceLocation> examples(String ids) {
+            return ids.isBlank() ? List.of() : java.util.Arrays.stream(ids.split(",")).map(ResourceLocation::parse).toList();
+        }
+
         public Builder jeiTool(String recipe, String slot, String item, boolean consume) {
+            return jeiInput(recipe, slot, item, 1, consume, null);
+        }
+
+        public Builder jeiInput(String recipe, String slot, String item, int count, boolean consume, CompoundTag tag) {
             int index = inputs.indexOf(slot);
             if (index < 0) throw new IllegalArgumentException("Unknown input " + slot);
-            var tool = new RecipeItem(ResourceLocation.parse(item), 1, index, consume, false, null, true);
+            var tool = new RecipeItem(ResourceLocation.parse(item), count, index, consume, false, tag, true);
             jeiTools.put(ResourceLocation.parse(recipe), tool);
             return this;
         }
