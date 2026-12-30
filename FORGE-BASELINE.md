@@ -4,14 +4,14 @@
 
 ## 复建
 
-用 JDK 17 运行仓库的 Gradle 8.12 wrapper，ForgeGradle 6.0.54 下载 Forge 47.4.29 和 Mojang 官方映射。将下列**原始发行件**放在仓库根目录 `libs/`（Git 忽略）。ForgeGradle 将它们映射到开发环境，不会打入模组。前三个脚本相关依赖可取自主包 `mods/`，LDLib2 取自 [Forge 2.3.5 发布页](https://github.com/ko-lja/LDLib2-1.20.1/releases/tag/1.20.1-v2.3.5)。
+用 JDK 17 运行仓库的 Gradle 8.12 wrapper，ForgeGradle 6.0.54 下载 Forge 47.4.29 和 Mojang 官方映射。将下列**原始发行件**放在仓库根目录 `libs/`（Git 忽略）。ForgeGradle 将它们映射到开发环境，不会打入模组。前三个脚本相关依赖和 LDLib2 均取自主包 `mods/`。LDLib2 由 [1.20.1 维护仓](https://github.com/Yorunina/LDLib2-1.20.1) 构建。
 
 | 文件 | SHA-256 |
 |---|---|
 | `kubejs-forge-2001.6.5-build.26.jar` | `1769312192fbf9d72f45054ba61130523bfb471b5f480a4bff8c210ec09400bb` |
 | `rhino-forge-2001.2.3-build.10.jar` | `fed2211429301bf043864183cab9ab8e92d4cc4dbb9e488ce6c75217c54584a6` |
 | `architectury-9.2.14-forge.jar` | `218b471d0b8a1f6cda14cfc1beb9eeb0df54304500acc6c5613d9b88ec65d9af` |
-| `ldlib2-forge-1.20.1-2.3.5.jar` | `d2a4d6c9166410a2810a0973fd6a1001ad7e115fa616986ae6ed16a6d8d0b1c7` |
+| `ldlib2-forge-1.20.1-2.3.6.jar` | `f387f0a58069c7a0907a76804b6220a1bcfea7132eb659f9ae27abcca70fb2d7` |
 | `ars_nouveau-1.20.1-4.12.7-all.jar` | `1f1debc282a0c379c1141f2840ea294eede6f6b544c589663f40bbe17b59a1af` |
 | `create-1.20.1-6.0.8.jar` | `6fbb910c367dbce8e4fc7e5bf64b6edd4de980906ed00af8e47e4af843c0d9b0` |
 | `jei-1.20.1-forge-15.20.0.134.jar` | `7cc9f12b02e5ab625933c67dac819ff873a7508728b66e6077b13704e98c478e` |
@@ -23,7 +23,7 @@ set "GRADLE_USER_HOME=%CD%\.gradle-user-home"
 gradlew.bat clean build --no-build-cache --console=plain
 ```
 
-`build` 包含 Kotlin 编写的 `checkForgeBaseline` 和 Forge 重混淆 `reobfJar`，输出在 `build/libs/`。测试只在普通 JVM 中运行，不启动客户端或服务器。原版 LDLib2 仅用于编译和该测试，不可拿来做项目独立服联调；双端联调使用主控确认的同一 P0 修复候选件。
+`build` 包含 Kotlin 编写的 `checkForgeBaseline` 和 Forge 重混淆 `reobfJar`，输出在 `build/libs/`。测试只在普通 JVM 中运行，不启动客户端或服务器。编译与双端联调均使用表内同一份 LDLib2；Forge 声明精确匹配版本，升级时同步更新 `ldlib2_version` 并重建。
 
 ## 脚本和验收
 
